@@ -2305,6 +2305,8 @@ SECTION 10 :
 
 
 
+
+
 SECTION 11 :
         Obserability and monitoring of microservices
 -----------------------------------------------------
@@ -3021,59 +3023,424 @@ SECTION 12 :
               involved, then we need to use the OAuth2 Client Credentials grant flow for Authentication & Authorization.             behind the docker network or
                                                                                                                                      Kubernetes firewall network. So
                          ABOVE DIAGRAM WE CAN SEE IN MORE DETAILS FOR THAT REFER MADAN REDDY NOTES.                                  can't be accessed directly
-                    
+
+                    - SECURING GATEWAY USING CLIENT CREDENTIALS GRANT TYPE FLOW IN OAUTH2 IMPLEMENTATION:
+                                                                (Grant Type = Access Token receive karne ka method.)
+                             - Setup Auth server using keycloak:
+                                    1. visit website of keycloak :  https://www.keycloak.org/
+                                              - go to -> Guides -> Docker -> run this command : 
+                                                                                          docker run -p 127.0.0.1:8080:8080
+                                                                                          -e KC_BOOTSTRAP_ADMIN_USERNAME=admin
+                                                                                          -e KC_BOOTSTRAP_ADMIN_PASSWORD=admin 
+                                                                                          -v keycloak_data:/opt/keycloak/data
+                                                                                           quay.io/keycloak/keycloak:26.8.2 
+                                                                                           start-dev
+                                              - then access keycloak : http://127.0.0.1:7080/
+                                 NOTE: 
+                                     Realm: A separate space in Keycloak used to manage users, clients, roles, and authentication independently.
+                                     Example: Dev, Test, and Production environments ke liye separate authentication setup chahiye, to hum alag-alag realms bana sakte
+                                              hain, taaki users aur authentication settings independent rahen.
+                                    2. register client details inside keycloak for client credentails grant flow :
+                                              - click clients(inside manage) -> create client -> 
+                                                                                               Client type : OpenID Connect
+                                                                                               Client ID * : eazybank-callcenter-cc
+                                                                                               Name : EazybankSOSContact
+                                                                                               Description : EazybankSOSContact
+                                             click Next -> radio button on for Client authentication -> tick mark for Service account roles -> click next -> save
+                                          NOTE:- itna krne se hme client id and secret mil jata hai or jb bhi client request token ke liye request krega to usko ye dono chije deni hogi.
+                                    2. getting access token from Auth server in client credentails grant flow :
+                                              - client application need to know which URL should hit for access token go to configure -> click realm settings -> go down
+                                                                  find Endpoints -> click OpenID Endpoint Configuration link -> copy token_endpoint :
+                                                                                                     http://127.0.0.1:7080/realms/master/protocol/openid-connect/token
+                                              Now from postman selecting Post method hit url by providing body , see body in postman.
+
+                             - Securing gateway server as resource server:
+                                    1. add these dependencies in gateway server:
+		                                              <dependency>
+			                                           <groupId>org.springframework.boot</groupId>
+			                                           <artifactId>spring-boot-starter-security</artifactId>
+		                                              </dependency>
+		                                              <dependency>
+			                                           <groupId>org.springframework.boot</groupId>
+			                                           <artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
+		                                              </dependency>
+		                                              <dependency>
+			                                           <groupId>org.springframework.security</groupId>
+			                                           <artifactId>spring-security-oauth2-jose</artifactId>
+		                                              </dependency>
+                                    2. add below code  in gateway server inside config package:
+                                                                     @Configuration
+                                                                     @EnableWebFluxSecurity
+                                                                     public class SecurityConfig {
+
+                                                                       @Bean
+                                                                       public SecurityWebFilterChain springSecurityFilterChain( ServerHttpSecurity serverHttpSecurity) {
+
+                                                                             serverHttpSecurity
+                                                                                     .authorizeExchange(exchanges ->
+                                                                                             exchanges
+                                                                                                     .pathMatchers(HttpMethod.GET).permitAll()
+                                                                                                     .pathMatchers("/eazybank/accounts/**").authenticated()
+                                                                                                     .pathMatchers("/eazybank/cards/**").authenticated()
+                                                                                                     .pathMatchers("/eazybank/loans/**").authenticated()
+                                                                                                     .anyExchange().authenticated()
+                                                                                     )
+                                                                                     .oauth2ResourceServer(oAuth2ResourceServerSpec ->
+                                                                                             oAuth2ResourceServerSpec
+                                                                                                     .jwt(Customizer.withDefaults())
+                                                                                     );
+
+                                                                             serverHttpSecurity.csrf(ServerHttpSecurity.CsrfSpec::disable);
+
+                                                                             return serverHttpSecurity.build();
+                                                                         }
+                                                                     }
+
+                                    3. add below property to application.properties file  in gateway server:
+                                                 - ye property Spring Boot Resource Server ko batati hai ki JWT token ki signature verify karne ke liye Keycloak ki 
+                                                  public keys kahan se fetch karni hain.
+                                                       security:
+                                                           oauth2:
+                                                             resourceserver:
+                                                               jwt:
+                                                                 jwk-set-uri: "http://localhost:7080/realms/master/protocol/openid-connect/certs"
+
+                             - Implement Authorization inside Gateway server using Roles :
+
+                                   1. go to key cloak :
+                                           inside manage -> Realm roles -> create role ->         save -> click on clinets (select ur client:eazybank-callcenter-cc) -> 
+                                                                                     Role name * : ACCOUNTS
+                                                                                     Description : account role
+                                           service accounts roles -> assign role -> realm role (select) -> select all roles(account,card,loan) click on assign 
+
+                                   2 . update gatewayserver config package code :
+                                               - create new class keyclaokRoleconverter :
+                                                      because this class extract the roles comming from the keycloak into a format spring security understand.
+
+                                                            public class KeycloakRoleConverter  implements Converter<Jwt, Collection<GrantedAuthority>> {
+
+                                                                @Override
+                                                                public Collection<GrantedAuthority> convert(Jwt source) {
+                                                                    Map<String, Object> realmAccess = (Map<String, Object>) source.getClaims().get("realm_access");
+                                                                    if (realmAccess == null || realmAccess.isEmpty()) {
+                                                                        return new ArrayList<>();
+                                                                    }
+                                                                    Collection<GrantedAuthority> returnValue = ((List<String>) realmAccess.get("roles"))
+                                                                            .stream().map(roleName -> "ROLE_" + roleName)
+                                                                            .map(SimpleGrantedAuthority::new)
+                                                                            .collect(Collectors.toList());
+                                                                    return returnValue;
+                                                                }
+
+                                                            }
+
+                                               - update SecurityConfig class code :
+
+                                                          @Configuration
+                                                          @EnableWebFluxSecurity
+                                                          public class SecurityConfig {
+
+                                                              @Bean
+                                                              public SecurityWebFilterChain springSecurityFilterChain(ServerHttpSecurity serverHttpSecurity) {
+                                                                  serverHttpSecurity.authorizeExchange(exchanges ->
+                                                                                  exchanges.pathMatchers(HttpMethod.GET).permitAll()
+                                                                                          .pathMatchers("/eazybank/accounts/**").hasRole("ACCOUNTS")
+                                                                                          .pathMatchers("/eazybank/cards/**").hasRole("CARDS")
+                                                                                          .pathMatchers("/eazybank/loans/**").hasRole("LOANS"))
+                                                                          .oauth2ResourceServer(oAuth2ResourceServerSpec -> oAuth2ResourceServerSpec.
+                                                                                  jwt(jwtSpec -> jwtSpec.jwtAuthenticationConverter(grantedAuthoritiesExtractor())));
+                                                                  serverHttpSecurity.csrf(ServerHttpSecurity.CsrfSpec::disable);
+                                                                  return serverHttpSecurity.build();
+                                                              }
+
+                                                              private Converter<Jwt, Mono<AbstractAuthenticationToken>> grantedAuthoritiesExtractor() {
+                                                                  JwtAuthenticationConverter jwtAuthenticationConverter =
+                                                                          new JwtAuthenticationConverter();
+                                                                  jwtAuthenticationConverter.setJwtGrantedAuthoritiesConverter
+                                                                          (new KeycloakRoleConverter());
+                                                                  return new ReactiveJwtAuthenticationConverterAdapter(jwtAuthenticationConverter);
+                                                              }
+                                                          }
+
+
+                    - AUTHORIZATION CODE GRANT TYPE FLOW IN OAUTH2 IMPLEMENTATION:
+                               NOTE:- When ever an end user involved & trying to communicate with Spring Cloud Gateway, then we need to use the OAuth2
+                                      Authorization Code grant flow for Authentication & Authorization.
+
+          USER                                                CLIENT                                         AUTH SERVER                                RESOURCE SERVER
+          |                  1.                               |                                                  |                                         |
+          | I want to access protected resources.             |                                                  |                                         |
+          |-------------------------------------------------> |                                                  |                                         |                                         
+          |                 2.                                |                                                  |                                         |
+          | tell the auth server that you are fine to do      |                                                  |                                         |
+          |            this action                            |                                                  |                                         |
+          |<------------------------------------------------- |                                                  |                                         |
+          |                 3.                                |                                                  |                                         |
+          | Hello Auth Server pls s allow the client to access my resources.Here are my credentail to prove      |                                         |
+          |                     my identity                                                                      |                                         |                                         
+          |----------------------------------------------------------------------------------------------------->|                                         |                                                            
+          |                                                   |                  4.                              |                                         |
+          |                                                   | Hey Client, User allowed you to access his       |                                         |
+          |                                                   | resources. Here is AUTHORIZATION CODE            |                                         |
+          |                                                   |<-------------------------------------------------|                                         |
+          |                                                   |                    5.                            |                                         |
+          |                                                   | Here are my client credentials, AUTHZ CODE.      |                                         |
+          |                                                   | Please provide me an access token                |                                         |
+          |                                                   |------------------------------------------------->|                                         |                                         
+          |                                                   |                     6.                           |                                         |                           
+          |                                                   | Here is the access token from Auth Server        |                                         |                                         
+          |                                                   |<-------------------------------------------------|                                         |                                         
+          |                                                   |                     7.                           |                                         |
+          |                                                   | Hey Resource Server, I want to access the user resources. Here is the access token from    |                                              
+          |                                                   | Authz server                                                                               |
+          |                                                   |------------------------------------------------------------------------------------------->|                                                  
+          |                                                   |                      8                           |                                         |
+          |                                                   | Hey Client, your token is validated successfully.Here are the resources you requested      |                                 
+          |                                                   |<-------------------------------------------------------------------------------------------|
+          |                                                   |                                                  |                                         |
+          |
+
+
+                   Step 2 & 3 – Client Request to Authorization Server
+                             The client sends the following parameters to the Authorization Server:
+                                       | Parameter       | Meaning                                                                                                     |
+                                       | --------------- | ----------------------------------------------------------------------------------------------------------- |
+                                       | `client_id`     | Unique ID that identifies the client application to the Authorization Server. It is provided when the client|
+                                       |                 | registers with the Authorization Server.                                                                    |
+                                       | `redirect_uri`  | The URL where the Authorization Server redirects the user after successful authentication.                  |                                                          |
+                                       | `scope`         | Specifies what level of access the client is requesting, such as READ, WRITE, EMAIL or PROFILE.             |                                          |
+                                       | `state`         | A random value used to protect against CSRF attacks. The client verifies this value when the user returns.  |                                          |
+                                       | `response_type` | Its value is `code`, which tells the Authorization Server that the client wants to follow the Authorization |
+                                       |                 | Code Grant flow.                                                                                            | 
+                                NOTE:
+                                    - The redirect_uri can be optional in some implementations if a default URI is registered.
+                                    - The redirect_uri sent in the request must match the registered URI.
+                   Step 5 – Client Request for Access Token
+                          After receiving the Authorization Code from the Authorization Server, the client makes another request to the Authorization Server to obtain 
+                          an Access Token.
+                          The client sends the following parameters:
+                                      | Parameter       |  Meaning                                                                          |
+                                      | --------------- | --------------------------------------------------------------------------------- |
+                                      | `code`          | The Authorization Code received from the previous step.                           |
+                                      | `client_id`     | Unique ID that identifies the client application.                                 |
+                                      | `client_secret` | Secret key used to authenticate the client application.                           |
+                                      | `grant_type`    | Its value is `authorization_code`, which identifies the type of grant being used. |
+                                      | `redirect_uri`  | The same redirect URI used in the initial authorization request.                  |
+                                NOTE:
+                                    - client_id and client_secret are client credentials, NOT user credentials.
+                                    - The client_secret must be kept confidential and should not be exposed in the browser or mobile application.
+                                    - The Authorization Code is short-lived and can be used only once.
+                  - Why Does the Client Make TWO Requests to the Authorization Server?
+                             In Authorization Code Grant Type, the client makes two separate requests to the Authorization Server.
+                         - First Request – To Obtain Authorization Code
+                                    - The Authorization Server makes sure that the user directly interacts with it.
+                                    - The user enters login credentials and grants permission.
+                                    - If the details are correct, the Authorization Server generates an Authorization Code and sends it to the client.
+                        - Second Request – To Obtain Access Token
+                                    - After receiving the Authorization Code, the client makes another request to the Authorization Server.
+                                    - The client sends the Authorization Code along with its client credentials.
+                                    - The Authorization Server verifies the Authorization Code and the client's identity.
+                                    - If everything is valid, the Authorization Server issues an Access Token.
+                  - Why Not Provide the Access Token Directly in the First Request?
+                        - In OAuth 2.0, there was another Grant Type called Implicit Grant Type.
+                        - In this flow, the Authorization Server directly provided the Access Token to the client without the separate Authorization Code exchange.
+                        - However, the Implicit Grant Type is deprecated because it is less secure.
+                        - Authorization Code Grant Type provides better security by separating the authorization and token exchange steps.
+
+                    - SECURING GATEWAY USING AUTHORIZATION CODE GRANT TYPE FLOW IN OAUTH2 :
+                                   __________________
+                                  |   AUTH SERVER    |                   4. 
+                                  |   (keycloak)     |←-------------------------------------.
+                                  |__________________|          Edge server validates the   |
+                2.                        ↑                     access token issued by Auth |
+  Client app forwards the request to      |                                 server          |
+  KeyCloak where User enters his          |                                                 |
+  credentials on a login page. post       |                                                 |
+  successful authentication,access token  |                                                 |
+   will be received by client             |                                                 |
+                                          |                                                 |
+                                          |                                                 |
+                                          |                                                 |
+                                          |                                                 |
+                                          |                                                 |                                        ________________________
+                                          |                                                 |                 5.                    |     _____________      |
+                                          |                  3.                             |         If the access token valid,    |    |             |     |
+                                          |         Client invokes a path in                |          edge server allows the       |    | Loans Ms    |     |
+                 1.                _______|______  edge server using access           ______|_________    request to the actual     |    |_____________|     |
+End user uses a website/app &     |              |  token issued by Auth             |                |           services          |                        |
+try to access a secure page       | Ul Web App/  |        server                     | Gateway/Edge   |                             |     _____________      |
+where it invokes APIs hosted      | Mobile App   |---------------------------------->| Service        |---------------------------->|    |             |     |
+at Gateway server                 |______________|                                   |________________|                             |    | Accounts Ms |     |
+                                       CLIENT                                          RESOURCE SERVER                              |    |_____________|     |
+                                                                                                                                    |                        |
+                                                                                                                                    |     _____________      |
+                                                                                                                                    |    |             |     | 
+                                                                                                                                    |    | Cards Ms    |     |
+                                                                                                                                    |    |_____________|     |
+                                                                                                                                    |________________________|
+
+                                                                                                                                     Unsecured services deployed
+                                                                                                                                     behind the docker network or
+                                                                                                                                     Kubernetes firewall network. So
+                         ABOVE DIAGRAM WE CAN SEE IN MORE DETAILS FOR THAT REFER MADAN REDDY NOTES.                                  can't be accessed directly
+
+                    - SECURING GATEWAY USING AUTHORIZATION CODE GRANT TYPE FLOW IN OAUTH2 IMPLEMENTATION:
+                                    1. register client details inside keycloak for authorization code grant flow :
+                                              - click clients(inside manage) -> create client -> 
+                                                                                               Client type : OpenID Connect
+                                                                                               Client ID * : eazybank-callcenter-ac
+                                                                                               Name : EazyBank Call Center UI App
+                                                                                               Description : EazyBank Call Center UI App
+                                             click Next -> enable radio button on for Client authentication -> tick mark for standard folow -> click next ->
+                                             valid redirects URIs -> *  web origins -> * -> save
+                                    2. register end user details inside keycloak for authorization code grant flow :
+                                              - click on users(inside manage) -> add user ->
+                                                                                         email verified -> enabled
+                                                                                         username -> meraz
+                                                                                         email -> merazalam18011998@gmail.com
+                                                                                         Firstname -> Meraz
+                                                                                         Lastname -> Alam
+                                              click create -> go to credentails -> setpassword ->
+                                                                                         password : 1234
+                                                                                         password confirmation: 1234
+                                                                                         temporary : off 
+                                              click save -> assign roles
+                              NOTE:- gateway server grant type flow code will be same regardless of client credentails or authorization code grant type flow
+                                                               
+                  
+
+
+SECTION 13 :
+        Event Driven Microservices using RabbitMQ,spring cloud functions & stream
+----------------------------------------------------------------------------------
+
+                Q1. What are the challenges comes ? 
+                          CHALLENGE-10 : 
+                                - Avoiding temporal coupling whenever possible :
+                                       Temporal coupling occurs when a caller service expects an immediate response from a callee service before continuing its processing.
+                                       If the callee experiences any delay.in responding, it negatively impacts the overall response time of the caller. This scenario
+                                       commonly arises in synchronous communication between services. How can we prevent temporal coupling and mitigate its effects?
+                                - Using asynchronous communication :
+                                       Synchronous communication between services is not always necessary. In many real-world scenarios, asynchronous communication can
+                                       fulfill the requirements effectively. so, how can we establish asynchronous communication between services?
+                                     Note:- 
+                                        Synchronous :
+                                               - Synchronous communication is a communication approach where Microservice 1 sends a request to Microservice 2 and waits
+                                                 for the response before it can continue with  the next step of that operation.
+                                               - inside synchrons communication there are two approaches :
+                                                     1. imperative approach : 
+                                                           - whenever a microservice 1 is trying to invoke the microservice 2 then in such scinarion there will be a 
+                                                             thread dedicatedly assing to this communication and  the thread which is block for this operation going to 
+                                                             be continuosly for the response to come from the microservice 2. this is very plain synchronous 
+                                                             communication approach.
+                                                     2. reactive approach :
+                                                           - in reactive approch there won't be any thread block on the microservice 1 to wait for the response from 
+                                                             microservice 2 instead there will be a thread while invoking the microservice 2 after invokation the 
+                                                             thread will go back to the thread pool and it will try to pick up the next request that are coming towards
+                                                             microservice 2 when the response from microservice 2 is recieved by the microservice 1 then only a thread 
+                                                            from thread pool is going to be assign
+                                - Building event driven microservices :
+                                       An event, as an incident, signifies a significant occurrence within a system, such as a state transition. Multiple sources can
+                                       generate events. When an event takes place, it is possible to alert the concerned parties. How can one go about constructing 
+                                       event-driven services with these characteristics?
+
+                         - To overcome the above challenges, There are multiple solutions available. 
+                                     Event-driven microservices can be built using Event-driven architecture, producing and consuming events using Async communication, 
+                                     event brokers, Spring Cloud Function, Spring Cloud Stream. 
+
+                Q2. Event-driven models ?
+                        - Event-driven architectures can be built using two primary models.
+                            1. Publisher/Subscriber (Pub/Sub) Model :
+                                       - This model revolves around subscriptions. Producers generate events that are distributed to all subscribers for consumption.
+                                         Once an event is received, it cannot be replayed, which means new subscribers joining later will not have access to past events.
+                            2. Event Streaming Model :
+                                       - In this model, events are written to a log in a sequential manner. Producers publish events as they occur, and these events are
+                                         stored in a well-ordered fashion. Instead of subscribing to events, consumers have the ability to read from any part of the 
+                                         event stream. One advantage of this model is that events can be replayed, allowing clients to join at any time and receive all
+                                         past events.
+                          NOTE:- The pub/sub model is frequently paired With RabbitMQ as a popular option. 
+                                 On the other hand, Apache Kafka is a robust platform widely utilized for event stream processing.
+
+                Q3. What we are going to build using a pub/sub model ?                         3.                        __________________________________
+                                           _____________________________          The event broker receives the event   |                4.                |
+                          1.              |           2.                |         details and push the same into a      | receives the notification from   |      
+                    Someone try to        | New account get created     |         queue which the message service       | event broker and read the details|  
+                    create a new account  | and a request to send       |                _______________                | from the queue.The data will be  | 
+                    --------------------->| communication will be       |               |               |               | processed and an email,sms will  |
+                          3.              | published into event broker |-------------->|               |<--------------| be send to the customer.         |
+                    <---------------------| & response to end user will |               |_______________|               |                                  |
+                    End user receives     |     be initiated            |                  Event Broker                 |                                  |
+                      response that       |_____________________________|                                               |__________________________________|
+                    account created           accounts microservice                                                             Message Service
+                     successfully                          
+                                           _____________________________                                                 __________________________________
+                                          |           7.                |                                               |             5.                   |      
+                                          | receives the notification   |                                               | Once the message service process |  
+                                          | from event broker and       |                _______________                | the communication, it publish    | 
+                                          | update the DB columns       |               |               |               | an event async to confirm        |
+                                          | accordingly about           |-------------->|               |<--------------|          the same.               |
+                                          | communication to customer   |               |_______________|               |                                  |
+                                          |                             |                  Event Broker                 |                                  |
+                                          |_____________________________|                                               |__________________________________|
+                                              accounts microservice                            6.                                  Message Service
+                                                                                  The event broker receives the event
+                                                                                  details and push the same into a queue
+                                                                                  which the accounts service subscribed
+
+                Q4. Using RabbitMQ for publish/subscribe communications ?
+                       - What is RabbitMQ ?
+                             - RabbitMQ, an open-source message broker,
+                             - is widely recognized for its utilization of AMQP (Advanced Message Queuing Protocol).
+                             - and its ability to Offer flexible asynchronous messaging, distributed deployment, and comprehensive monitoring.
+                             - Furthermore, recent versions Of RabbitMQ have incorporated event streaming functionalities into their feature set.
+                             - When using an AMQP-based solution such as RabbitMQ, the participants engaged in the interaction can be classified into the 
+                               following categories:
+                                       • Producer: 
+                                              - The entity responsible for sending messages (also known as the publisher).
+                                       • Consumer: 
+                                              - The entity tasked with receiving messageS(also known as the subscriber).
+                                       • Message broker:
+                                              - The middleware that receives messages from producers and directs them to the appropriate consumers.
+
+                                  __________                                 ________________  Receive or subcribe message     ___________
+                                 |          | Send or Produce message to    |                |           from                 |           |
+                                 | Producer |------------------------------>| Message Broker |<-------------------------------|  Consumer |
+                                 |__________|                               |________________|                                |___________|
+
+                             - The messaging model of AMQP operates on the principles of exchanges and queues, as shown in the following diagram.
+                               Producers transmit messages to an exchange. Based on a specified routing rule, RabbitMQ determines the queues that should receive a 
+                               copy of the message. Consumers, in turn, read messages from a queue.
+                                                               _____________________________________________________
+                                                              |                                                     |
+                                                              |                                                     |
+                                                              |                                                     |                              ____________
+                                                              |                                    _________        | Consume messages from       |            |
+                                                              |                  routing/  .----->| Queue 1 |<------------------------------------| Consumer 1 |
+                                                              |                  bindings /       |_________|       |                             |____________|
+                                __________  Send or Produce   |       __________         /                          |
+                               |          | message to        |      |          |-------'                           |
+                               | Producer |------------------------->| Exchange |                                   |
+                               |__________|                   |      |__________|-------,                           |
+                                                              |                          \         _________        |                              ____________
+                                                              |                           \       |         |       | Consume messages from       |            |
+                                                              |                  routing/  '----->| Queue 2 |<------------------------------------| Consumer 2 |
+                                                              |                  bindings         |_________|       |                             |____________|
+                                                              |                                                     |
+                                                              |                                                     |
+                                                              |_____________________________________________________| 	 	
+                
+                Q5. Why to use Spring Cloud Function ?
 
                 Q1. 
                 Q1.
                 Q1. 
                 Q1.
                 Q1. 
-                Q1.
-                Q1. 
-                Q1.
-                Q1. 
+SECTION 14 :
+        Event Driven Microservices using Kafka,spring cloud functions & stream
+----------------------------------------------------------------------------------
 
 
-                Q1.
-                Q1. 
-                Q1.
-                Q1. 
-
-
-
-
- 
- NOTE : for section 10 :
-Synchronous :
-Synchronous communication is a communication approach where Microservice 1 sends a request to Microservice 2 and waits for the response before it can continue with 
-the next step of that operation.
-inside synchrons communication there are two approaches :
-1. imperative approach : 
-whenever a microservice 1 is trying to invoke the microservice 2 then in such scinarion there will be a thread dedicatedly assing to this communication and 
-the thread which is block for this operation going to be continuosly for the response to come from the microservice 2. this is very plain synchronous 
-communication approach.
-2. reactive approach :
-in reactive approch there won't be any thread block on the microservice 1 to wait for the response from microservice 2 instead there will be a thread while
-invoking the microservice 2 after invokation the thread will go back to the thread pool and it will try to pick up the next request that are coming towards
-microservice 2 when the response from microservice 2 is recieved by the microservice 1 then only a thread from thread pool is going to be assign
-
-
-
-
-SECTION 09 :
-        Gateway,Routing & Cross Cutting concerns in Microservices
------------------------------------------------------------------
-                Q1. 
-                Q1. 
-                Q1. 
-                Q1.
-                Q1. 
-                Q1.
-                Q1. 
-                Q1.
-                Q1. 
-                Q1.
-                Q1. 
 SECTION 15 :
           CONTAINER ORCHESTRATION USING KUBERNETES 
 ---------------------------------------------------

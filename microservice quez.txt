@@ -3430,9 +3430,185 @@ SECTION 13 :
                                                               |_____________________________________________________| 	 	
                 
                 Q5. Why to use Spring Cloud Function ?
+                              - Spring Cloud Function helps developers write business logic using Java 8 standard interfaces like Supplier, Function, and Consumer.
+                                       • Supplier: 
+                                               - A supplier is a function that produces an output without requiring any input. 
+                                               - It can also be referred to as a producer, publisher, or source.
+                                       • Function: 
+                                               - A function accepts input and generates an output. It is commonly referred to as a processor.
+                                       • Consumer: 
+                                               - A consumer is a function that consumes input but does not produce any output. 
+                                               - It can also be called a subscriber or sink.
+                              - Features of Spring Cloud Function :
+                                       • Choice of Programming Styles :
+                                               - Supports different programming styles such as reactive, imperative, or a combination of both.
+                                       • POJO Functions :
+                                               - Any simple Java object that follows the rules of a functional interface can be used as a function.
+                                       • Function Composition :
+                                               - Allows combining multiple functions to work together.
+                                               - It also allows combining imperative and reactive functions.
+                                       • REST Support :
+                                               - Allows exposing functions as HTTP endpoints so they can be called using REST APIs.
+                                       • Streaming Data :
+                                               - Allows sending and receiving data from functions using Apache Kafka, Solace, RabbitMQ, and other messaging systems 
+                                                 through Spring Cloud Stream.
+                                       • Function Packaging for Deployment :
+                                               - Allows packaging functions according to the target platform, such as AWS Lambda or other serverless platforms.                                       
+                               NOTE:- Java 8 provides these interfaces, whereas Spring Cloud Function provides a framework to use them as application functions, such 
+                                      as HTTP endpoints or messaging functions.
 
-                Q1. 
-                Q1.
+                Q6. Steps to create functions using Spring Cloud Functions :
+                          1. Initialize a spring cloud function project:
+                                    - Start by creating a new Spring Boot project using your preferred IDE or by using Spring Initializr (https://start.spring.io/). 
+                                    - Include the maven dependency :
+                                           - spring-cloud-function-context :  Provides the core support to create and manage functions like Supplier, Function, and 
+                                                                              Consumer in Spring Cloud Function.
+		                                                  <dependency>
+			                                              <groupId>org.springframework.cloud</groupId>
+			                                              <artifactId>spring-cloud-function-context</artifactId>
+		                                                  </dependency>
+                                           - spring-cloud-starter-function-web: Allows exposing Spring Cloud Functions as HTTP/REST endpoints so they can be called 
+                                                                                through web requests.
+		                                                  <dependency>
+			                                              <groupId>org.springframework.cloud</groupId>
+			                                              <artifactId>spring-cloud-starter-function-web</artifactId>
+		                                                  </dependency>
+                          2. create dto class AccountsMessageDto : to accept data
+                                              public record AccountsMessageDto(Long accountNumber, String name, String email, String mobileNumber) {}
+                          3. Implement the business logic using functions :
+                                                 @Configuration
+                                                 public class MessageFunctions {
+
+                                                     private static final Logger log = LoggerFactory.getLogger(MessageFunctions.class);
+
+                                                     @Bean
+                                                     public Function<AccountsMessageDto, AccountsMessageDto> email() {
+                                                         return accountsMsgDto -> {
+                                                             log.info("Sending email with the details : " +  accountsMsgDto.toString());
+                                                             return accountsMsgDto;
+                                                         };
+                                                     }
+
+                                                     @Bean
+                                                     public Function<AccountsMessageDto, Long> sms() {
+                                                         return accountsMsgDto -> {
+                                                             log.info("Sending sms with the details : " +  accountsMsgDto.toString());
+                                                             return accountsMsgDto.accountNumber();
+                                                         };
+                                                     }
+
+                                                 }
+                                    Note:- 
+                                         Develop two functions with the name email() and sms() like in the image. TO make it simple, for now they just have logic Of 
+                                         logging the details. But in real projects you can write logic to send emails and messages.
+                                         To enable Spring Cloud Function to recognize our functions, we need to register them as beans. Proceed with annotating the 
+                                         MessageFunctions class as @Configuration and the methods email() & sms() as @Bean to accomplish this. 
+
+
+                          4. Composing functions: 
+                                    - If our scenario needs multiple functions to be executed, then we need to compose them otherwise we can use them as individual 
+                                      functions as well. Composing functions can be achieved by defining a property • application.yml like shown below, 
+                                                       spring:
+                                                         cloud:
+                                                           function:
+                                                             definition: email|sms
+                                    - The property spring.cloud.function.definition enables you to specify which functions should be managed and integrated by Spring 
+                                      Cloud Function, thereby establishing a specific data flow. In the previous step, we implemented the email() and sms() functions. 
+                                      We can now instruct Spring Cloud Function to utilize these functions as building blocks and generate a new function derived from 
+                                      their composition.
+                                      In serverless applications designed for deployment on FaaS platforms like AWS Lambda, Azure Functions, Google Cloud Functions, or
+                                      Knative, it is common to have one function defined per application. The definition Of cloud functions can align directly with 
+                                      functions declared in your application on a one-to-one basis. Alternatively, you can employ the pipe (|) operator to compose 
+                                      functions together in a data flow. In cases where you need to define multiple functions, the semicolon(;) character can be used 
+                                      as a separator instead of the pipe (|).
+                              Note:- Based on the provided functions, the framework offers various ways to expose them according to our needs. For instance, Spring 
+                                     Cloud Function can automatically expose the functions specified in spring.cloud.function.definition as REST endpoints. This allows
+                                     you to package the application, deploy it on a FaaS platform such as Knative, and instantly have a serverless Spring Boot 
+                                     application. But that is not what we want. Moving forward, the next step involves integrating it with Spring Cloud Stream and 
+                                     binding the function to message channels within an event broker like RabbitMQ.
+
+                Q1. Why to use Spring Cloud Stream ? 
+                              - Spring Cloud Stream is a framework designed for creating scalable, event-driven, and streaming applications. Its core principle is to 
+                                allow developers to focus on the business logic while the framework takes care of infrastructure-related tasks, such as integrating 
+                                with a message broker.
+                              - Spring Cloud Stream leverages the native capabilities of each message broker, while also providing an abstraction layer to ensure a 
+                                consistent experience regardless of the underlying middleware. By just adding a dependency to your project, you can have functions 
+                                automatically connected to an external message broker. The beauty of this approach is that you don't need to modify any application 
+                                code; you simply adjust the configuration in the application.yml file.
+                              - The framework supports integrations with RabbitMQ, Apache Kafka, Kafka Streams, and Amazon Kinesis. There are also integrations 
+                                maintained by partners for Google PubSub, Solace PubSub+, Azure Event Hubs, and Apache RocketMQ.
+                              - The core building blocks of Spring Cloud Stream are:
+                                       • Destination Binders:
+                                               - Components responsible to provide integration with the external messaging systems.
+                                       • Destination Bindings: 
+                                               - Bridge between the external messaging systems and application code (producer/consumer) provided by the end user.
+                                       • Message: 
+                                               - The canonical data structure used by producers and consumers to communicate with Destination Binders (and thus other 
+                                                 applications via external messaging systems).
+
+                              - Spring Cloud Stream provides a Spring Boot application with a destination binder that easily connects it to an external messaging 
+                                system.
+                                This binder is responsible for creating communication channels between the application's producers and consumers and the components of 
+                                the messaging system (such as exchanges and queues in RabbitMQ). These communication channels are called destination bindings, which 
+                                connect applications with message brokers.
+                                A destination binding can work as either an input channel or an output channel. By default, Spring Cloud Stream maps each input and 
+                                output binding to an exchange (a topic exchange in RabbitMQ). Additionally, for each input binding, it connects a queue to the related
+                                exchange. This queue acts as the source from which consumers receive and process events.
+                               This configuration provides the required setup for implementing event-driven architectures using the pub/sub model.
+
+
+                                                                                     
+                                                                  __________________________________________ 
+                                                                 |       Spring Boot Application            |
+       _____________________________________                     |                                          |                     _____________________________________ 
+      |                         _________   |                    |    __________________________________    |                    |                         _________   | 
+      |                   .--->| Queue 1 |  |                    |   |    Destination Binders           |   |                    |                   .--->| Queue 1 |  |
+      |   __________     /     |_________|  |                    |   |     ________________________     |   |                    |   __________     /     |_________|  |
+      |  |          |---'                   | Input Destination  |   |    |                        |    |   | Output Destination |  |          |---'                   |
+      |  | Exchange |                       |     Binding        |   |    |                        |    |   |     Binding        |  | Exchange |                       |
+      |  |__________|---,       _________   |<------------------>|   |    |       Functions        |    |   |<------------------>|  |__________|---,       _________   |
+      |                  \     |         |  |                    |   |    |                        |    |   |                    |                  \     |         |  |
+      |                   '--->| Queue 2 |  |                    |   |    |                        |    |   |                    |                   '--->| Queue 2 |  |
+      |                        |_________|  |                    |   |    |                        |    |   |                    |                        |_________|  |
+      |_____________________________________|                    |   |    |________________________|    |   |                    |_____________________________________|
+                                                                 |   |                                  |   |
+                                                                 |   |__________________________________|   |
+                                                                 |                                          |
+                                                                 |__________________________________________|
+                              - Steps to create bindings using Spring Cloud Stream :
+                                  NOTE:- remove these dependencies : spring-cloud-function-context , spring-cloud-starter-function-web, spring-boot-starter and add 
+                                         below dependencies.
+
+                                    1. Add the Stream related dependencies:  inside pom.xml of message service where we defined functions.
+		                                        <dependency>
+			                                    <groupId>org.springframework.boot</groupId>
+			                                    <artifactId>spring-boot-starter-amqp</artifactId>
+		                                        </dependency>
+                                             - Spring Boot application ko RabbitMQ ke saath AMQP protocol ke through communicate karne deta hai.
+
+		                                        <dependency>
+			                                    <groupId>org.springframework.amqp</groupId>
+			                                    <artifactId>spring-rabbit-stream</artifactId>
+		                                        </dependency>
+
+                                             - RabbitMQ Stream functionality ke saath integration provide karta hai. 
+		                                        <dependency>
+			                                    <groupId>org.springframework.cloud</groupId>
+			                                    <artifactId>spring-cloud-stream</artifactId>
+		                                        </dependency>
+                                             - Messaging-based applications banane ke liye Supplier, Function aur Consumer programming model provide karta hai.
+
+		                                        <dependency>
+			                                    <groupId>org.springframework.cloud</groupId>
+			                                    <artifactId>spring-cloud-stream-binder-rabbit</artifactId>
+		                                        </dependency>
+                                             - Spring Cloud Stream ko RabbitMQ ke saath connect karta hai aur input/output bindings manage karta hai.
+
+                                    2. Add the stream binding and rabbitmq inside application.yml Of message service
+                                    3. 
+                                    4. 
+
+                                                                                    
                 Q1. 
                 Q1.
                 Q1. 

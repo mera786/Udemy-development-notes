@@ -3604,7 +3604,74 @@ SECTION 13 :
 		                                        </dependency>
                                              - Spring Cloud Stream ko RabbitMQ ke saath connect karta hai aur input/output bindings manage karta hai.
 
-                                    2. Add the stream binding and rabbitmq inside application.yml Of message service
+                                    2. Add the stream binding and rabbitmq inside application.yml Of message service :
+                                                           spring:
+                                                             application:
+                                                               name: message
+                                                             cloud:
+                                                               function:
+                                                                 definition: email|sms
+                                                               stream:
+                                                                 bindings:
+                                                                   emailsms-in-0:
+                                                                     destination: send-communication
+                                                                     group: ${spring.application.name}
+                                                                   emailsms-out-0:
+                                                                     destination: communication-sent
+                                                             rabbitmq:
+                                                               host: localhost
+                                                               port: 5672
+                                                               username: guest
+                                                               password: guest
+                                                               connection-timeout: 10s
+                                              - Function Definition :
+                                                           spring:
+                                                             cloud:
+                                                               function:
+                                                                 definition: email|sms
+                                                   - definition → Batata hai ki kaun-kaun se functions execute honge.
+                                                   - email|sms → Email function ka output SMS function ka input banega.
+                                                   - | (Pipe) → Dono functions ko sequence mein connect karta hai.
+                                              - Stream Bindings :
+                                                        Spring Cloud Stream mein har function ke liye input aur output binding define karni padti hai.
+                                                        Binding Naming Convention:
+                                                                        Input Binding  : <functionName>-in-<index>
+                                                                        Output Binding : <functionName>-out-<index>
+                                                        Example :
+                                                              emailsms-in-0:
+                                                              emailsms-out-0:
+                                                        - emailsms → Combined function definition (email|sms) se generated name.
+                                                        - in → Input binding.
+                                                        - out → Output binding.
+                                                        - 0 → Index number. Normal cases mein 0 use hota hai.
+                                                    Important: Binding names Spring Cloud Stream use karta hai. RabbitMQ in binding names ko directly nahi jaanta.
+                                              - Destination :
+                                                          emailsms-in-0:
+                                                              destination: send-communication
+                                                          emailsms-out-0:
+                                                              destination: communication-sent
+                                                      - destination → Spring Cloud Stream binding ko RabbitMQ Exchange se connect karta hai.
+                                                      - send-communication → RabbitMQ mein input ke liye exchange.
+                                                      - communication-sent → RabbitMQ mein output ke liye exchange.
+                                                   NOTE:- Destination is the name of the RabbitMQ exchange to which a binding is connected.
+                                              - Consumer Group :
+                                                              group: ${spring.application.name}
+                                                   - group → Consumer group define karta hai.
+                                                   - ${spring.application.name} → Application ka name automatically pick karta hai.
+                                                   - Yahan application name message hai.
+                                                   - Isliye consumer group ka naam bhi message hoga.
+                                                   - Why do we use group?
+                                                         - Agar application ki multiple instances run ho rahi hain, toh same consumer group ki instances same queue 
+                                                           share kar sakti hain.
+                                                         - RabbitMQ queue naming convention:
+                                                                          <destination>.<group>
+                                                           Example :
+                                                                send-communication.message
+                                                         - send-communication → Destination (Exchange).
+                                                         - message → Consumer Group.
+                                                         - send-communication.message → Queue name.
+                                                    Important: Consumer group ki help se multiple application instances messages ko same queue se consume kar sakti hain.
+
                                     3. 
                                     4. 
 

@@ -3566,7 +3566,7 @@ SECTION 13 :
       |   __________     /     |_________|  |                    |   |     ________________________     |   |                    |   __________     /     |_________|  |
       |  |          |---'                   | Input Destination  |   |    |                        |    |   | Output Destination |  |          |---'                   |
       |  | Exchange |                       |     Binding        |   |    |                        |    |   |     Binding        |  | Exchange |                       |
-      |  |__________|---,       _________   |<------------------>|   |    |       Functions        |    |   |<------------------>|  |__________|---,       _________   |
+      |  |__________|---,       _________   |<---------------------->|    |       Functions        |    |<---------------------->|  |__________|---,       _________   |
       |                  \     |         |  |                    |   |    |                        |    |   |                    |                  \     |         |  |
       |                   '--->| Queue 2 |  |                    |   |    |                        |    |   |                    |                   '--->| Queue 2 |  |
       |                        |_________|  |                    |   |    |                        |    |   |                    |                        |_________|  |
@@ -3647,9 +3647,9 @@ SECTION 13 :
                                                     Important: Binding names Spring Cloud Stream use karta hai. RabbitMQ in binding names ko directly nahi jaanta.
                                               - Destination :
                                                           emailsms-in-0:
-                                                              destination: send-communication
+                                                              destination: send-communication(Queue name keh skte hai)
                                                           emailsms-out-0:
-                                                              destination: communication-sent
+                                                              destination: communication-sent(Exchange name keh skte hai)
                                                       - destination → Spring Cloud Stream binding ko RabbitMQ Exchange se connect karta hai.
                                                       - send-communication → RabbitMQ mein input ke liye exchange.
                                                       - communication-sent → RabbitMQ mein output ke liye exchange.
@@ -3672,8 +3672,126 @@ SECTION 13 :
                                                          - send-communication.message → Queue name.
                                                     Important: Consumer group ki help se multiple application instances messages ko same queue se consume kar sakti hain.
 
-                                    3. 
-                                    4. 
+                                    3. Event producing and consuming in accounts microservice :
+                                         1. Add the Stream related dependencies:  inside pom.xml of message service where we defined functions.
+		                                        <dependency>
+			                                    <groupId>org.springframework.boot</groupId>
+			                                    <artifactId>spring-boot-starter-amqp</artifactId>
+		                                        </dependency>
+                                             - Spring Boot application ko RabbitMQ ke saath AMQP protocol ke through communicate karne deta hai.
+
+		                                        <dependency>
+			                                    <groupId>org.springframework.amqp</groupId>
+			                                    <artifactId>spring-rabbit-stream</artifactId>
+		                                        </dependency>
+
+                                             - RabbitMQ Stream functionality ke saath integration provide karta hai. 
+		                                        <dependency>
+			                                    <groupId>org.springframework.cloud</groupId>
+			                                    <artifactId>spring-cloud-stream</artifactId>
+		                                        </dependency>
+                                             - Messaging-based applications banane ke liye Supplier, Function aur Consumer programming model provide karta hai.
+
+		                                        <dependency>
+			                                    <groupId>org.springframework.cloud</groupId>
+			                                    <artifactId>spring-cloud-stream-binder-rabbit</artifactId>
+		                                        </dependency>
+                                             - Spring Cloud Stream ko RabbitMQ ke saath connect karta hai aur input/output bindings manage karta hai.
+
+                                         2. create DTO class :
+                                                      public record AccountsMsgDto(
+                                                                        Long accountNumber, String name, String email, String mobileNumber
+                                                       ){}
+
+                                         3. Add the stream binding and rabbitmq properties inside application.yml of accounts service :
+                                                                     spring:
+                                                                       cloud:
+                                                                         function:
+                                                                           definition: updateCommunication
+                                                                         stream:
+                                                                           bindings:
+                                                                             updateCommunication-in-0:
+                                                                               destination: communication-sent
+                                                                               group: ${spring.application.name}
+                                                                             sendCommunication-out-0:
+                                                                               destination: send-communication
+                                                                       rabbitmq:
+                                                                         host: localhost
+                                                                         port: 5672
+                                                                         username: guest
+                                                                         password: guest
+                                                                         connection-timeout: 10s
+                                                 NOTE:- when accounts microservice want to produce a event using StreamBridge, we should have a supporting stream 
+                                                        binding and destination. The same we created with the names sendCommunication-out-0 and send-communication
+                                                       Similarly we need to define input binding for the function updateC unication to accept the event using the 
+                                                       destination cornmunication—sent. so when the message service push a event into the exchange of communication—sent,
+                                                       the Same will be processed by the function updateCommunication
+                                         4. Autowire StreamBridge class in accountserviceImpl:
+                                                     StreamBridge is a class inside Spring Cloud Stream which allows user to send data to an output binding. so to
+                                                     produce the event, autowire the StreamBridge class into the class from where you want to produce a event
+                                                 Example: private StreamBridge streamBridge;
+                                         5. Use send() Of StreamBridge to produce a event like shown below,
+                                                  
+                                                       @Override
+                                                       public void createAccount(CustomerDto customerDto) {
+                                                           Customer customer = CustomerMapper.mapToCustomer(customerDto, new Customer());
+                                                           Optional<Customer> optionalCustomer = customerRepository.findByMobileNumber(customerDto.getMobileNumber());
+                                                           if(optionalCustomer.isPresent()) {
+                                                               logger.warn("Customer already registered with mobileNumber: {}", customerDto.getMobileNumber());
+                                                               throw new CustomerAlreadyExistsException("Customer already registered with given mobileNumber "
+                                                                       + customerDto.getMobileNumber());
+                                                           }
+                                                           Customer savedCustomer = customerRepository.save(customer);
+                                                           Accounts newAccount = accountsRepository.save(createNewAccount(savedCustomer));
+                                                           logger.debug("Created new account with accountNumber: {} for customerId: {}",
+                                                                   newAccount.getAccountNumber(), savedCustomer.getCustomerId());
+                                                           meterRegistry.counter("accounts.operations", "operation", "created").increment();
+                                                           sendCommunication(newAccount, savedCustomer);
+                                                       }
+
+                                                       private void sendCommunication(Accounts account, Customer customer) {
+                                                           var accountsMsgDto = new AccountsMsgDto(account.getAccountNumber(), customer.getName(),
+                                                                   customer.getEmail(), customer.getMobileNumber());
+                                                           logger.info("Sending Communication request for the details: {}", accountsMsgDto);
+                                                           var result = streamBridge.send("sendCommunication-out-0", accountsMsgDto);
+                                                           logger.info("Is the Communication request successfully triggered ? : {}", result);
+                                                       }
+                                                NOTE:- Setup rabbitMQ : docker run -d --name rabbitmq -p 5672:5672 -p 15672:15672 rabbitmq:4-management
+                                                       Access on  : http://localhost:15672/
+                                         6. start microservices like, configserver,eurekaserver,accounts,messageservice,gatewayserver. and using gatewayserver
+                                            hit post url to create and see the logs
+
+                                    4. Create a function to accept the event: 
+                                               - Inside accounts microservice, we need to create a function that accepts the event and update the communication status 
+                                                 inside the DB. Below is a sample code snippet of the same
+                                                                   @Override
+                                                                   public boolean updateCommunicationStatus(Long accountNumber) {
+                                                                       boolean isUpdated = false;
+                                                                       if(accountNumber !=null ){
+                                                                           Accounts accounts = accountsRepository.findById(accountNumber).orElseThrow(
+                                                                                 () -> new ResourceNotFoundException("Account", "AccountNumber", accountNumber.toString())
+                                                                           );
+                                                                           accounts.setCommunicationSw(true);
+                                                                           accountsRepository.save(accounts);
+                                                                           isUpdated = true;
+                                                                       }
+                                                                       return  isUpdated;
+                                                                   }
+
+                                           - also inside application.yml of accounts,message do the configuration for binding:
+                                                     message yml :
+                                                               emailsms-out-0:
+                                                                  destination: communication-sent
+                                                     accounts yml :
+                                                               spring:
+                                                                 cloud:
+                                                                   function:
+                                                                     definition: updateCommunication
+                                                                   stream:
+                                                                     bindings:
+                                                                         group: ${spring.application.name}
+                                                                       sendCommunication-out-0:
+                                                                         destination: send-communication
 
                                                                                     
                 Q1. 

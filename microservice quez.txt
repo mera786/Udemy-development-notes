@@ -3793,13 +3793,73 @@ SECTION 13 :
                                                                        sendCommunication-out-0:
                                                                          destination: send-communication
 
-                                                                                    
+                                              NOTE:- now test end to end.
+
+SECTION 14 :
+        Event Driven Microservices using Kafka,spring cloud functions & stream
+----------------------------------------------------------------------------------                                                                 
+                Q1. What is the Difference between Apache Kafka Vs RabbitMQ ?
+                              Kafka and RabbitMQ are both popular messaging systems, but they have some fundamental differences in terms Of design philosophy,
+                              architecture, and use cases.
+                              Here are the key distinctions between Kafka and RabbitMQ:
+                                 • Design: 
+                                     - Kafka is a distributed event streaming platform, while RabbitMQ is a message broker. This means that Kafka is designed to handle
+                                       large volumes of data, while RabbitMQ is designed to handle smaller volumes of data with more complex routing requirements.
+                                 • Data retention:
+                                     - Kafka stores messages on disk(log-based storage), while RabbitMQ stores messages in queues (in memory or on disk, depending on 
+                                       configuration). Kafka is suitable for long-term message retention and replay, whereas RabbitMQ is commonly used for low-latency 
+                                       message delivery and queue-based messaging.
+                                 • Performance: 
+                                     - Kafka is generally faster than RabbitMQ, for large volumes of data. However, RabbitMQ can be more performant for applications
+                                       with complex routing requirements.
+                                 • Scalability: 
+                                     - Kafka is highly scalable, while RabbitMQ is more limited in its scalability. This is because Kafka can be scaled horizontally to
+                                       any extent by adding more brokers to the cluster.
+                          NOTE:- Ultimately, the best choice for you will depend on your specific needs and requirements. If you need a high-performance messaging
+                                 system that can handle large volumes of data, Kafka is a good choice. If you need a messaging system with complex routing requirements,
+                                 RabbitMQ is a good choice.
+
+                Q1. Introduction to Apache Kafka ?
+                                                   ______________________________________________________________________________________
+                                                   |                                    Source Of Data (Producers)                        |
+                                                   |   _________         _________        _________         _________        __________   |
+                                                   |  |   CD    |       | BLU-RAY |      |   DVD   |       | Antenna |      | PENDRIVE |  |   
+                                                   |  |_________|       |_________|      |_________|       |_________|      |__________|  |       
+                                                   |______________________________________________________________________________________|
+                                                         |                  |                |                 |                 |
+                                                         |                  |                |                 |                 |
+                                                         ↓                  ↓                ↓                 ↓                 ↓
+                                                    ______________________________________________________________________________________
+                                                   |                                _________________                                     |
+                                                   |                               | Receiver Broker |                                    |   
+                                                   |                               |_________________|                                    |       
+                                                   |______________________________________________________________________________________|
+                                                             |                                 |                                |
+                                                             |                                 |                                |
+                                                             ↓                                 ↓                                ↓
+                                                    ______________________________________________________________________________________
+                                                   |                               Destination of Data (Consumers)                        |
+                                                   |   ________________                _____________                    ________________  | 
+                                                   |  |   SOUND BOX    |              |   DISPLAY   |                  |   SOUND BOX    | |   
+                                                   |  |________________|              |_____________|                  |________________| |       
+                                                   |______________________________________________________________________________________|
+
+                Q1.                                                                   
                 Q1. 
                 Q1.
                 Q1. 
-SECTION 14 :
-        Event Driven Microservices using Kafka,spring cloud functions & stream
-----------------------------------------------------------------------------------
+                Q1. 
+                Q1.
+                Q1.                                                                   
+                Q1. 
+                Q1.
+                Q1. 
+                Q1. 
+                Q1.
+                Q1.                                                                   
+                Q1. 
+                Q1.
+                Q1. 
 
 
 SECTION 15 :

@@ -3819,7 +3819,7 @@ SECTION 14 :
                                  system that can handle large volumes of data, Kafka is a good choice. If you need a messaging system with complex routing requirements,
                                  RabbitMQ is a good choice.
 
-                Q1. Introduction to Apache Kafka ?
+                Q2. Introduction to Apache Kafka ?
                                                    ______________________________________________________________________________________
                                                    |                                    Source Of Data (Producers)                        |
                                                    |   _________         _________        _________         _________        __________   |
@@ -3843,8 +3843,83 @@ SECTION 14 :
                                                    |  |   SOUND BOX    |              |   DISPLAY   |                  |   SOUND BOX    | |   
                                                    |  |________________|              |_____________|                  |________________| |       
                                                    |______________________________________________________________________________________|
+                        - Apache Kafka is an open-source distributed event streaming platform. It is designed to handle large-scale, real-time data streams and enables
+                          high-throughput, fault-tolerant, and scalable data processing. It is used to build real-time streaming data pipelines and applications that 
+                          adapt to the data streams.
+                                                                  Kafka Cluster with group of brokers
+                                      ___________________________________________________________________________
+                                     |                                                                           |
+                                     |                                                                           |
+                                     |    ___________________________________________________________________    |                ___________________
+                                     |   |                             Broker 1                              |   |               | Consumer Group A  |
+                                     |   |   _____________________________________________________________   |   |               |   ____________    |
+                                     |   |  |                          Topics                             |  |   |               |  | Consumer 1 |   |
+ _____________________               |   |  |   _______________________________________________________   |  |   |               |  |____________|   |
+|    ____________     |              |   |  |  |                      Partitions                       |  |  |   | pull messages |   ____________    |
+|   | Producer 1 |    |              |   |  |  |     _______________________________________           |  |  |   |<--------------|  | Consumer 2 |   |
+|   |____________|    |              |   |  |  |    | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |          |  |  |   |               |  |____________|   |
+|    ____________     |push messages |   |  |  | P0 |___|___|___|___|___|___|___|___|___|___|          |  |  |   |               |   ____________    |
+|   | Producer 1 |    |------------->|   |  |  |     _______________________________________           |  |  |   |               |  | Consumer 3 |   |
+|   |____________|    |              |   |  |  |    | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |          |  |  |   |               |  |____________|   |
+|    ____________     |              |   |  |  | P1 |___|___|___|___|___|___|___|___|___|___|          |  |  |   |               |___________________|
+|   | Producer 1 |    |              |   |  |  |    Messages get stored in partitions using offset ids |  |  |   |
+|   |____________|    |              |   |  |  |_______________________________________________________|  |  |   |                ___________________
+|_____________________|              |   |  |_____________________________________________________________|  |   |               | Consumer Group B  |
+                                     |   |___________________________________________________________________|   |               |   ____________    |
+                                     |    ___________________________________________________________________    |               |  | Consumer 1 |   |
+                                     |   |                                Broker 2                           |   | pull messages |  |____________|   |
+                                     |   |___________________________________________________________________|   |<--------------|   ____________    |
+                                     |    ___________________________________________________________________    |               |  | Consumer 2 |   |
+                                     |   |                                Broker 3                           |   |               |  |____________|   |
+                                     |   |___________________________________________________________________|   |               |   ____________    |
+                                     |                                                                           |               |  | Consumer 3 |   |
+                                     |                                                                           |               |  |____________|   |
+                                     |___________________________________________________________________________|               |___________________|
 
-                Q1.                                                                   
+                        - Here are some key concepts and components Of Kafka:
+                                 • Producers: 
+                                        - Producers are responsible for publishing messages to Kafka topics. They write messages to a specific topic, and Kafka appends
+                                          these messages to the topic's log.
+                                 • Topics: 
+                                        - Kafka organizes data into topics. A topic is a particular stream of data that can be divided into partitions. Each message 
+                                          within a topic is identified by its offset.
+                                 • Brokers: 
+                                        - Brokers are the Kafka servers that manage the storage and replication of topics. They are responsible for receiving messages 
+                                          from producers, assigning offsets to messages, and serving messages to consumers.
+                                 • Partitions:
+                                        - Topics can be divided into multiple partitions, allowing for parallel processing and load balancing. Each partition is an 
+                                          ordered, immutable sequence of messages, and each message within a partition has a unique offset.
+                                 • Ofsets: 
+                                        - Offsets are unique identifiers assigned to each message within a partition. They are used to track the progress of consumers.
+                                          Consumers can control their offsets, enabling them to rewind or skip messages based on their needs.
+                                 • Replication: 
+                                        - Kafka allows topics to be replicated across multiple brokers to ensure fault tolerance. Replication provides data redundancy,
+                                          allowing for failover and high availability. 
+                                 • Consumers: 
+                                        - Consumers read messages from Kafka topics. They subscribe to one or more topics and consume messages by reading from specific
+                                          partitions within those topics. Each consumer maintains its offset to track its progress in the topic.
+                                 • Consumer Groups: 
+                                        - Consumers can be organized into consumer groups. Each message published to a topic is delivered to only one consumer within 
+                                          each group. This enables parallel of messages across multiple consumers.
+                                 • Streams: 
+                                        - Kafka Streams is a client library that enables stream processing within Kafka. It allows you to build applications that 
+                                          consume, transform, and produce data in real-time.
+                              NOTE:-
+                                 - A Kafka cluster can have any number Of producers, consumers, brokers. For a production set up, atleast 3 brokers is recommended.
+                                   This helps in maintaining replications, fault tolerant system etc.
+                                 - A Kafka broker can have any number Of topics. Topic is a category under which producers can write and interested, authorized consumers 
+                                   can read data. For example, we can have topics like sendComm ication, dispatchOrder, purgeData etc.
+                                 - Inside each topic, we can have any number Of partitions. Why do we need partitions ? Since Kafka producers can handle enormous amount 
+                                   of data, it is not possible to store in a single server (broker). Therefore, a topic will be partitioned into multiple parts and 
+                                   distributed across multiple brokers, since Kafka is a distributed system. For example, we can store all customers data from a state,
+                                   zipcode, region etc. inside a partition and the same can be replicated as per the configurations.
+                                 - Offsets is a sequence id assigned to a message as they get stored inside a partition.The offset number starts from O and followed by
+                                   Once offset id is assigned, it will never change. These are similar to sequence ids inside the DB tables.
+                                 - By keeping track Of offsets, Kafka provides reliability, fault tolerance, and flexibility to consumers. Consumers have fine-grained 
+                                   control over their progress, enabling them to manage message ordering, replay messages, ensure message delivery, and facilitate 
+                                   parallel processing.
+
+                Q3.                                                                   
                 Q1. 
                 Q1.
                 Q1. 

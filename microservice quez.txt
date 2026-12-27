@@ -3919,35 +3919,228 @@ SECTION 14 :
                                    control over their progress, enabling them to manage message ordering, replay messages, ensure message delivery, and facilitate 
                                    parallel processing.
 
-                Q3.                                                                   
-                Q1. 
-                Q1.
-                Q1. 
-                Q1. 
-                Q1.
-                Q1.                                                                   
-                Q1. 
-                Q1.
-                Q1. 
-                Q1. 
-                Q1.
-                Q1.                                                                   
-                Q1. 
-                Q1.
-                Q1. 
+                Q3. Producer side story Explained what happend at producer side? 
+                                1. Producer Configuration: 
+                                         Before pushing a message into Kafka,a producer needs to be configured. This involves setting up properties such as the Kafka 
+                                         broker addresses, serialization format for messages, and other optional configurations like compression or batching. 
+                                2. Topic Selection: 
+                                         The producer needs to specify the topic to Which it wants to push the message. Topics are predefined streams Of data within 
+                                         Kafka. If the topic doesn't exist, it can be created dynamically, depending on the broker's configuration. 
+                                3. Message Production: 
+                                         The producer sends the message to Kafka by using the Kafka client library's API. The producer specifies the target topic and 
+                                         the serialized message. It may also provide a partition key (optional) to control which partition the message should be 
+                                         written to. 
+                                4. Partition Assignment: 
+                                         If a partition key is provided, Kafka uses it to determine the target partition for the message. If no partition key is
+                                         provided, Kafka uses a round-robin or hashing algorithm to distribute messages evenly across partitions. 
+                                5. Message Routing & offset assignment: 
+                                        The producer sends the message to the appropriate Kafka broker based on the target topic and the partition assigned to the 
+                                        message. The broker receives the message and appends it to the log Of the corresponding partition in a durable and ordered 
+                                        manner with the help of offset id. 
+                                6. Message Replication: 
+                                        Kafka ensures high availability and fault tolerance by replicating messages across multiple brokers. Once the message is 
+                                        written to the leader partition, Kafka asynchronously replicates it to other replicas Of the partition.
+                                7. Acknowledgment and Error Handling: 
+                                        The producer receives an acknowledgment from Kafka once the message is successfully written to the leader partition. The 
+                                        producer can handle any potential errors, retries, or failures based on the acknowledgment received. Depending on the 
+                                        acknowledgment mode configured, the producer may wait for acknowledgment from all replicas or just the leader replica. 
+  
+                Q4. Consumer side story Explained what happend at consumer side? 
+                                1. Consumer Group and Topic Subscription: 
+                                         Consumers in Kafka are typically organized into consumer groups. Before reading messages, a consumer needs to join a consumer
+                                         group and subscribe to one or more topics. This subscription specifies which topics the consumer wants to consume messages from.  
+                                2. Partition Assignment: 
+                                         Kafka assigns the partitions of the subscribed topics to the consumers within the consumer group. Each partition is consumed 
+                                         by only one consumer in the group. Kafka ensures a balanced distribution of partitions among consumers to achieve parallel 
+                                         processing.
+                                3. Offset Management: 
+                                         Each consumer maintains its offset for each partition it consumes. Initially, the offset is set to the last committed offset 
+                                         or a specified starting offset. As the consumer reads messages, it updates its offset to keep track of the progress.
+                                4. Fetch Request: 
+                                         The consumer sends fetch requests to the Kafka broker(s) it is connected to. The fetch request includes the topic, partition, 
+                                         and the offset from which the consumer wants to read messages. The request also specifies the maximum number Of messages to be
+                                         fetched in each request.
+                                5. Message Fetching: 
+                                         Upon receiving the fetch request, the Kafka broker retrieves the requested messages from the corresponding partition's log. It
+                                         sends the messages back to the consumer in a fetch response. The response contains the messages, their associated offsets, and
+                                         metadata.
+                                6. Message Processing: 
+                                         Once the consumer receives the messages, it processes them according to its application logic. This processing can involve 
+                                         transformations, aggregations, calculations, or any other operations based on the business requirements.
+                                7. Committing the Offset: 
+                                         After successfully processing a batch Of messages, the consumer needs to commit the offset to Kafka. This action signifies that
+                                         the consumer has completed processing the messages up to that offset.Committing the offset ensures that the consumer's progress
+                                         is persisted and can be resumed from that point in case Of failure or restart.
+                                8. Polling Loop: 
+                                         The consumer repeats the process of sending fetch requests, receiving messages, processing them, and committing the offset in 
+                                         a continuous loop. This loop allows the consumer to continuously consume and process new messages as they hcome available.
+                                    
+                Q5. Steps to use Apache Kafka in the place of RabbitMQ ?
+                        Note:- go to apache kafka website and take docker command :   docker run -d -p 9092:9092 apache/kafka:4.4.0
+                     
+                      1. Add maven dependencies: 
+                           Add the maven dependency spring-cloud-stream,spring-boot-starter-kafka,spring-cloud-stream-binder-kafka in the place Of rabbitmq dependencies.
+                           in both accounts microservices and message microservices:
+		                      <dependency>
+			                  <groupId>org.springframework.cloud</groupId>
+			                  <artifactId>spring-cloud-stream</artifactId>
+		                      </dependency>
+		                      <dependency>
+			                  <groupId>org.springframework.boot</groupId>
+			                  <artifactId>spring-boot-starter-kafka</artifactId>
+		                      </dependency>
+		                      <dependency>
+			                  <groupId>org.springframework.cloud</groupId>
+			                  <artifactId>spring-cloud-stream-binder-kafka</artifactId>
+		                      </dependency>
+                    2. Add Kafka related properties inside the application.y file of both accounts and message services :
+                                Accounts :
+                                             spring:
+                                               application:
+                                                 name: accounts
+                                               cloud:
+                                                 function:
+                                                   definition: updateCommunication
+                                                 stream:
+                                                   bindings:
+                                                     updateCommunication-in-0:
+                                                       destination: communication-sent
+                                                       group: ${spring.application.name}
+                                                     sendCommunication-out-0:
+                                                       destination: send-communication
+                                                   kafka:
+                                                     binder:
+                                                       brokers:
+                                                         - localhost:9092
+
+                                Message :
+                                             spring:
+                                               application:
+                                                 name: message
+                                               cloud:
+                                                 function:
+                                                   definition: email|sms
+                                                 stream:
+                                                   bindings:
+                                                     emailsms-in-0:
+                                                       destination: send-communication
+                                                       group: ${spring.application.name}
+                                                     emailsms-out-0:
+                                                       destination: communication-sent
+                                                   kafka:
+                                                     binder:
+                                                       brokers:
+                                                         - localhost:9092
+                              NOTE:- now run docker container and in intellij installed plugin: kafkalytic and see topic,consumer,partion and brokers. after running
+                                     microservices.
 
 
 SECTION 15 :
           CONTAINER ORCHESTRATION USING KUBERNETES 
 ---------------------------------------------------
-                Q1. 
-                Q1. 
+                Q1. What are the challenges related to container orchestration ?
+                         Story : bhut sare magician ek sath guitar bjayenge to problem hoga iske liye ek conductor ka instruction follow krte hai same way me bhut sare
+                                 container honge production pe un sab ko manage krne ke liye koi component ki need hogi.
+                          CHALLENGE-11 : 
+                                - AUTOMATING THE DEPLOYMENTS, ROLLOUTS & ROLLBACKS ?:
+                                       How do we automate deployment of the containers into a complex cluster env and perform rollout of new versions of the containers
+                                       without down time along with an option of automatic rollback in case of any issues?
+                                - MAKING SURE OUR SERVICES ARE SELF-HEALING?:
+                                       How do we automatically restarts containers that fail,replaces containers,kills containers that don't respond to your user-defined
+                                       health check, and doesn't advertise them to clients until they are ready to serve.
+                                - AUTOSCALING OUR SERVICES ?:
+                                       How do we monitor our services and scale them automatically based on metrics like CPU Utilization etc.?
+                         - These challenges in microservices can be solved using , 
+                                                             Kubernetes is an open-source container orchestration platform that automates the deployment, scaling, and 
+                                                             management of containerized applications. It was originally developed by Google and is now maintained by 
+                                                             the Cloud Native Computing Foundation (CNCF).
+                Q2. WHAT IS KUBERNETES ?
+                          - Kubernetes, is an open-source system for automating deployment, scaling, and managing containerized applications. 
+                          - It is the most famous orchestration platform and it is cloud neutral.
+                          - Kubernetes provides you with a framework to run distributed systems resiliently.
+                          - It takes care of scaling and failover for your application, provides deployment patterns, and more.
+                          - It provides you with:
+                                   • Service discovery and load balancing
+                                   • Container & storage orchestration
+                                   • Automated rollouts and rollbacks
+                                   • Self-healing
+                                   • Secret and configuration management
+                          Story :
+                              - Google open-sourced the Kubernetes project in 2014. Kubernetes combines over 15 years of Google's experience running production
+                                workloads at scale with best-of-breed ideas and practices from the community.
+                              - The name Kubernetes originates from Greek, meaning helmsman or pilot. K8s as an abbreviation results from counting the eight letters 
+                                between the " K" and the "s".
+                Q3. KUBERNETES INTERNAL ARCHITECTURE ?
+                         Kubernetes Cluster : 
+                               - a set of server or virtual machines work together to deliver the desire output to the end user. a cluster can have 100 servers or 
+                                 100 virtual machines deployed at different geographical location in a same way a kubernetes cluster has multiple servers or virtual 
+                                 machines working toghether to keep our microservices running properly without any issues.
+                                                                             ___________________________
+                                                                            |                           |
+                                                                            |  _______     __________   |
+                                                                            | |_______|   |__________|  |
+                                                                            | Admin UI    Kubectl CLI   |
+                                                                            |___________________________|
+                                                                                         |
+                                                                                         |
+                                                                                         |
+                                                                                         ↓
+                                                   _______________________________________________________________________________
+                                                  |                     Control Plane / Master Node                               |
+                                                  |_______________________________________________________________________________|
+                                                  |                                                                               |
+                                                  |           __________            ___________              ________             |
+                                                  |          |Controller|          | Scheduler |            |  etcd  |            |
+                                                  |          | Manager  |          |___________|            |________|            |
+                                                  |          |__________|                |                       |                |
+                                                  |               |                      |                       |                |
+                                                  |      _________↓______________________↓_______________________↓___________     |
+                                                  |     |                           kube API server                          |    |
+                                                  |     |____________________________________________________________________|    |
+                                                  |                             /             \                                   |
+                                                  |____________________________/_______________\__________________________________|
+                                                                              /                 \
+                                                                             /                   \
+                                                   _________________________/__________      ______\______________________________
+                                                  |    _____________    ___↙______     |    |    ____↘_____      _____________    |
+                       ---------------------------|-->| kube-proxy  |  | kubelet  |    |    |   |  kubelet |    | kube-proxy  |   |
+                      User or Clients can         |   |_____________|  |__________|    |    |   |__________|    |_____________|   |
+                      access services inside      |    ____________________________    |    |    _______________________________  |           
+                      K8s using kube proxy        |   | container runtime (Docker) |   |    |   |   container runtime (Docker)  | |
+                      exposed URLs                |   |____________________________|   |    |   |_______________________________| |
+                                                  |   ______________   ______________  |    |   ______________   ______________   |
+                                                  |  |   pod1       | |     pod2     | |    |  |   pod1       | |     pod2     |  |
+                                                  |  |  __________  | |  __________  | |    |  |  __________  | |  __________  |  |
+                                                  |  | |container1| | | |container1| | |    |  | |container1| | | |container1| |  |
+                                                  |  | |__________| | | |__________| | |    |  | |__________| | | |__________| |  |
+                                                  |  |______________| |  __________  | |    |  |  __________  | |______________|  |
+                                                  |                   | |container2| | |    |  | |container2| |                   |
+                                                  |                   | |__________| | |    |  | |__________| |                   |
+                                                  |                   |______________| |    |  |______________|                   |
+                                                  |____________________________________|    |_____________________________________|
+                                                  |           Worker Node 1            |    |           Worker Node 2             |
+                                                  |____________________________________|    |_____________________________________|
+
+
+                 Components of Control Plane (Master Node) :
+
+
+
+
+
+
                 Q1. 
                 Q1.
                 Q1. 
-                Q1.
                 Q1. 
                 Q1.
+                Q1.                                                                   
+                Q1. 
+                Q1.
+                Q1. 
+                Q1. 
+                Q1.
+                Q1.                                                                   
                 Q1. 
                 Q1.
                 Q1. 

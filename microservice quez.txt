@@ -4072,6 +4072,9 @@ SECTION 15 :
                                 between the " K" and the "s".
                 Q3. KUBERNETES INTERNAL ARCHITECTURE ?
                          Kubernetes Cluster : 
+                               - A Kubernetes Cluster is a group of machines (Control Plane and Worker Nodes) that work together to run and manage containerized 
+                                 applications.
+                                        or another way :
                                - a set of server or virtual machines work together to deliver the desire output to the end user. a cluster can have 100 servers or 
                                  100 virtual machines deployed at different geographical location in a same way a kubernetes cluster has multiple servers or virtual 
                                  machines working toghether to keep our microservices running properly without any issues.
@@ -4123,13 +4126,75 @@ SECTION 15 :
 
 
                  Components of Control Plane (Master Node) :
+                          The master node is responsible for managing an entire cluster. It monitors the health check Of all the nodes in the cluster, stores members'
+                          information regarding different nodes, plans the containers that are scheduled to certain worker nodes, monitors containers and nodes, etc.
+                          So, when a worker node fails, the master moves the workload from the failed node to another healthy worker node.
+                          Below are the details of the four basic components present inside the control panel,
+                              • API server :
+                                 - The API server is the primary interface for interacting with the Kubernetes cluster. 
+                                 - It exposes the Kubernetes API, which allows users and other components to communicate with the cluster. 
+                                 - All administrative operations and control commands are sent to the API server, which then processes and validates them.
+                              • Scheduler :
+                                 - The scheduler is responsible for placing Pods onto available nodes in the cluster. 
+                                 - It takes into account factors like resource requirements, affinity, anti-affinity, and other constraints to make intelligent 
+                                   decisions about which node to assign a Pod to. 
+                                 - The scheduler continuously monitors the cluster and ensures that Pods are distributed optimally.
+                              • Controller manager :
+                                 - The controller manager maintains the cluster. 
+                                 - It handles failures, replicates components, maintains the correct number of etc. 
+                                 - It constantly tries to keep the system in the desired state by comparing it with the current state of the system. 
+                              • etcd :
+                                 - etcd is a distributed key-value store that serves as the cluster's primary data store. 
+                                 - It stores the configuration data and the desired state of the system, including information about Pods, Services, 
+                                   ReplicationControllers, and more. 
+                                 - The API server interacts with etcd to read and write cluster data.
+                 Components of Worker Node :
+                          A Worker Node is a machine (Virtual Machine or Physical Server) where our application containers run inside a Kubernetes cluster.
+                          Explanation :
+                              - A Worker Node can be a Virtual Machine (VM) or a Physical Server.
+                              - It can run in the cloud or on-premises (inside our own data center).
+                              - It provides CPU, RAM, Storage, and Networking to applications.
+                              - It runs application workloads inside Pods.
+                              - The Control Plane assigns workloads to Worker Nodes.
+                          Example:
+                              - A Worker Node is like a team member, and the Control Plane is like a manager.
+                              - The manager assigns tasks to team members, just like the Control Plane assigns Pods to Worker Nodes.
+                          Benefits of Multiple Worker Nodes:
+                              - Fault Tolerance: 
+                                      If one Worker Node fails, Kubernetes can run replacement Pods on other available nodes, provided resources are available.
+                              - Replication: 
+                                      We can run multiple copies of an application for better availability.
+                              - Load Distribution: 
+                                     Applications can run across multiple Worker Nodes.
+                          Below are the details of the three basic components present inside the worker node,
+                              • Kubelet :
+                                   - Kubelet is an agent that runs on each worker node and communicates with the control plane components. 
+                                   - It receives instructions from the control plane, such as Pod creation and deletion requests, and ensures that the desired state of
+                                     Pods is maintained on the node. 
+                                   - The kubelet is responsible for starting, stopping, and monitoring containers based on Pod specifications. 
+                              • Kube-proxy :
+                                   - Kube-proxy is a network proxy that runs on each in your cluster, implementing part of the Kubernetes Service concept. 
+                                   - kube-proxy maintains network rules on nodes. These network rules allow network communication to your Pods from network sessions 
+                                     inside or outside of your cluster.
+                              • Container Runtime : 
+                                   - Container Runtime is responsible for running and managing containers on a worker node. 
+                                   - Kubernetes supports multiple container runtimes, with Docker being the most commonly used. Other runtimes like containerd and rkt 
+                                     are also supported. The container runtime pulls container images, creates and manages container instances, and handles container 
+                                     lifecycle operations.
+                              • Pod :
+                                   - A Pod is the smallest deployable unit in Kubernetes. It contains one or more containers.
+                                   - Sometimes, multiple containers run inside the same Pod.
+                                   - Containers inside the same Pod share the same network IP address.
+                                   - Each new Pod gets its own IP address from the Pod network.
+                                   - Pods are temporary (ephemeral). If a Pod is recreated, it generally gets a new IP address.
 
-
-
-
-
-
-                Q1. 
+                Q4. Worker Node vs Pod vs Container ?
+                                  | Component   | Meaning                                                                                                         |
+                                  | ----------- | --------------------------------------------------------------------------------------------------------------- |
+                                  | Worker Node | A machine (physical or virtual) where Pods run.                                                                 |
+                                  | Pod         | The smallest deployable unit in Kubernetes that contains one or more containers.                                |
+                                  | Container   | Runs the actual application along with its dependencies.                                                        |
+                                  | Cluster     | A group of machines (Master/Control Plane and Worker Nodes) working together to run containerized applications. |
                 Q1.
                 Q1. 
                 Q1. 
